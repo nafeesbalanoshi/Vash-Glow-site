@@ -182,3 +182,18 @@ body.vg-cart-open{overflow:hidden;}
 .vg-done-wa{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:16px;}
 .vg-done-close{margin-top:12px;}
 @media (max-width:520px){.vg-cart-form-view{padding:12px 18px 26px;}}
+
+/* ---------- delivery summary (v47) ---------- */
+.vg-cart-summary{margin-bottom:10px;}
+.vg-sum-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font:400 13px 'Inter',sans-serif;color:#64748B;}
+.vg-sum-row span:last-child{color:#1E293B;font-weight:500;}
+.vg-sum-row .vg-free{color:#15803D;font-weight:600;letter-spacing:.06em;}
+.vg-free-bar{margin:10px 0 12px;padding:10px 12px;border-radius:10px;background:#F8F5EA;border:1px solid #EFE5C2;}
+.vg-free-bar p{margin:0 0 7px;font:400 12px/1.4 'Inter',sans-serif;color:#4B5563;}
+.vg-free-bar strong{color:#1E293B;font-weight:600;}
+.vg-free-track{height:5px;border-radius:99px;background:#E7DFC2;overflow:hidden;}
+.vg-free-track i{display:block;height:100%;border-radius:99px;background:#D4AF37;transition:width .3s ease;}
+.vg-free-bar.is-done{background:#F0FDF4;border-color:#BBF7D0;}
+.vg-free-bar.is-done .vg-free-track i{background:#15803D;}
+.vg-form-sum{margin-top:6px;}
+.vg-form-total{margin-top:2px;}

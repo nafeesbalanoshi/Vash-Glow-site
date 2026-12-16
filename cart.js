@@ -17,6 +17,8 @@
   var CURRENCY        = 'Rs. ';
   /* Google Sheet order log (Apps Script web-app URL). Leave '' to skip the sheet
      and send the order straight to WhatsApp. See ORDER-SETUP.md. */
+  var DELIVERY_FEE      = 250;    /* flat delivery charge (Rs.) */
+  var FREE_DELIVERY_MIN = 5000;   /* free delivery at or above this subtotal (Rs.) */
   var ORDER_ENDPOINT  = 'https://script.google.com/macros/s/AKfycbyJocRMlLHKakGXNr2hBdTF7mXKGN5A0SUh1om0P515VjsHpcn1mLB0Nym3XzatXPM55Q/exec';
 
   /* -------- state (loaded from localStorage) -------- */
@@ -65,9 +67,14 @@
     if (cart[i].qty < 1) cart.splice(i, 1);
     writeStore(); render();
   }
-  function cartTotal() {
+  function cartSubtotal() {
     return cart.reduce(function (t, i) { return t + (i.price * i.qty); }, 0);
   }
+  function deliveryFee() {
+    var sub = cartSubtotal();
+    return (sub > 0 && sub < FREE_DELIVERY_MIN) ? DELIVERY_FEE : 0;
+  }
+  function cartTotal() { return cartSubtotal() + deliveryFee(); }
   function cartCount() {
     return cart.reduce(function (c, i) { return c + i.qty; }, 0);
   }
@@ -85,6 +92,30 @@
   /* =========================================================
      RENDER — drawer contents + badges
      ========================================================= */
+  function summaryHtml() {
+    var sub = cartSubtotal(), fee = deliveryFee(), left = FREE_DELIVERY_MIN - sub;
+    var pct = Math.max(0, Math.min(100, Math.round(sub / FREE_DELIVERY_MIN * 100)));
+    var msg = left > 0
+      ? 'Add <strong>' + money(left) + '</strong> more for <strong>free delivery</strong>'
+      : 'You have unlocked <strong>free delivery</strong>';
+    return '<div class="vg-sum-row"><span>Subtotal</span><span>' + money(sub) + '</span></div>' +
+           '<div class="vg-sum-row"><span>Delivery</span><span class="' + (fee ? '' : 'vg-free') + '">' + (fee ? money(fee) : 'FREE') + '</span></div>' +
+           '<div class="vg-free-bar' + (left > 0 ? '' : ' is-done') + '"><p>' + msg + '</p><div class="vg-free-track"><i style="width:' + pct + '%"></i></div></div>';
+  }
+  function renderSummary() {
+    var foot = document.getElementById('vg-cart-foot');
+    if (!foot) return;
+    var box = document.getElementById('vg-cart-summary');
+    if (!box) {
+      var row = foot.querySelector('.vg-cart-total-row');
+      if (!row) return;
+      box = document.createElement('div'); box.id = 'vg-cart-summary'; box.className = 'vg-cart-summary';
+      foot.insertBefore(box, row);
+    }
+    box.innerHTML = summaryHtml();
+    var note = foot.querySelector('.vg-cart-note');
+    if (note) note.textContent = 'Delivery Rs. ' + DELIVERY_FEE + ' · Free on orders of Rs. ' + FREE_DELIVERY_MIN.toLocaleString('en-US') + ' or more. Payment & delivery details confirmed on WhatsApp.';
+  }
   function render() {
     var list  = document.getElementById('vg-cart-items');
     var empty = document.getElementById('vg-cart-empty');
@@ -131,6 +162,7 @@
     list.style.display = has ? 'block' : 'none';
     if (foot) foot.style.display = has ? 'block' : 'none';
     if (totalEl) totalEl.textContent = money(cartTotal());
+    renderSummary();
     if (headCount) headCount.textContent = String(cartCount());
     if (checkout) checkout.disabled = !has;
 
@@ -187,6 +219,8 @@
       'City: ' + o.city + '\n' +
       'Address: ' + o.address + '\n\n' +
       'Items:\n' + lines.join('\n') + '\n\n' +
+      'Subtotal: ' + money(o.subtotal) + '\n' +
+      'Delivery: ' + (o.delivery ? money(o.delivery) : 'FREE') + '\n' +
       'Total: ' + money(o.total) + '\n' +
       (o.notes ? 'Notes: ' + o.notes + '\n' : '') +
       '\nPayment and delivery details will be confirmed on WhatsApp.';
@@ -216,9 +250,10 @@
         '<label class="vg-field"><span>Notes (optional)</span><textarea name="notes" rows="2" maxlength="200"></textarea></label>' +
         '<div class="vg-hp" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>' +
         '<p class="vg-form-error" id="vg-form-error" role="alert" hidden></p>' +
+        '<div class="vg-form-sum" id="vg-form-sum"></div>' +
         '<div class="vg-form-total"><span>Total</span><strong id="vg-form-total">Rs. 0</strong></div>' +
         '<button type="submit" class="vg-cart-checkout" id="vg-place-order"><span>Place Order</span></button>' +
-        '<p class="vg-cart-note">Payment and delivery details are confirmed with you on WhatsApp.</p>' +
+        '<p class="vg-cart-note">Delivery Rs. ' + DELIVERY_FEE + ' · Free on orders of Rs. ' + FREE_DELIVERY_MIN.toLocaleString('en-US') + ' or more. Payment and delivery details are confirmed with you on WhatsApp.</p>' +
       '</form>' +
       '<div class="vg-done" id="vg-order-done" hidden>' +
         '<div class="vg-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2"/><path d="m7.6 12.4 3 3 5.8-6.4"/></svg></div>' +
@@ -255,6 +290,9 @@
     if (!cart.length) return;
     ensureFormView();
     var tot = formView.querySelector('#vg-form-total'); if (tot) tot.textContent = money(cartTotal());
+    var fs = formView.querySelector('#vg-form-sum');
+    if (fs) fs.innerHTML = '<div class="vg-sum-row"><span>Subtotal</span><span>' + money(cartSubtotal()) + '</span></div>' +
+      '<div class="vg-sum-row"><span>Delivery</span><span class="' + (deliveryFee() ? '' : 'vg-free') + '">' + (deliveryFee() ? money(deliveryFee()) : 'FREE') + '</span></div>';
     var err = formView.querySelector('#vg-form-error'); if (err) err.hidden = true;
     drawer.classList.add('is-checkout');
     var t = drawer.querySelector('.vg-cart-title');
@@ -293,7 +331,7 @@
     var order = {
       id: newOrderId(), name: name, phone: phone, email: email, city: city, address: address, notes: notes,
       items: cart.map(function (i) { return { name: i.name, qty: i.qty, price: i.price }; }),
-      total: cartTotal(), page: location.pathname
+      subtotal: cartSubtotal(), delivery: deliveryFee(), total: cartTotal(), page: location.pathname
     };
     order.itemsText = order.items.map(function (i) { return i.qty + 'x ' + i.name; }).join(', ');
     var btn = f.querySelector('#vg-place-order'); btn.disabled = true;
